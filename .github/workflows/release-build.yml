@@ -1,0 +1,51 @@
+name: Build release binaries
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            asset: macos-universal
+          - runner: ubuntu-22.04
+            asset: linux-x86_64
+          - runner: windows-2022
+            asset: windows-x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native binary
+        run: cargo build --release --locked
+      - name: Verify version
+        shell: bash
+        run: |
+          expected=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "$(target/release/ttime --version | tr -d '\r')" = "ttime $expected"
+      - name: Package universal Mac binary
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          for arch in aarch64 x86_64; do
+            cargo build --locked --release --target "$arch-apple-darwin"
+          done
+          mkdir dist
+          lipo -create target/{aarch64,x86_64}-apple-darwin/release/ttime -output dist/ttime
+          lipo -verify_arch arm64 x86_64 dist/ttime
+          codesign --force --sign - dist/ttime
+          dist/ttime --version
+          tar -czf ttime-macos-universal.tar.gz -C dist ttime
+      - name: Package Linux binary
+        if: runner.os == 'Linux'
+        run: tar -czf ttime-linux-x86_64.tar.gz -C target/release ttime
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path target/release/ttime.exe -DestinationPath ttime-windows-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ttime-${{ matrix.asset }}.*
+          if-no-files-found: error
