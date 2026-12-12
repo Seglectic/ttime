@@ -2,7 +2,7 @@
 
 A Rust terminal clock inspired by [tty-clock](https://github.com/xorg62/tty-clock). 
 Leave it in a big window for block digits, or shrink it into a corner. 
-The face switches to half blocks, Braille, and eventually plain text when space gets tight.
+The face switches to half blocks, Braille, and eventually plain text when the window gets shronked.
 
 ![ttime showing 22:16:39 in blue block digits](docs/ttime.png)
 
